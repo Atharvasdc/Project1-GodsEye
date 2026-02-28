@@ -1,0 +1,1913 @@
+{
+  "name": "GodsEye AI-Powered Decision Intelligence and Continuous Optimization Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "godseye-kpi-intake",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "56794bae-b7cb-4e7c-add8-82e9a3e9b1b4",
+      "name": "Webhook: KPI Data Ingestion",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        256,
+        304
+      ],
+      "webhookId": "27acadc0-93d1-42bd-8e79-f3a7e821a19d"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "72728482-834c-4d7a-9f39-7d91ce623e8a",
+      "name": "Schedule: Hourly Evaluation",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        496
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "83064fa9-e8d0-4af7-bf5b-6c26b4a9a45d",
+      "name": "Manual: Admin Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        256,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "16a19c4a-bad7-4f7f-a7ba-fba9c871bfb2",
+      "name": "Merge: All Trigger Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Validate required fields for each KPI data item\nconst requiredFields = ['target_value', 'actual_value', 'timestamp', 'department'];\nconst validationErrors = [];\n\n// Check each required field\nfor (const field of requiredFields) {\n  if (!$input.item.json[field]) {\n    validationErrors.push(`Missing required field: ${field}`);\n  }\n}\n\n// Determine validation status\nconst validationStatus = validationErrors.length === 0 ? 'valid' : 'invalid';\n\n// Return the item with validation metadata\nreturn {\n  ...$input.item.json,\n  validation_status: validationStatus,\n  validation_errors: validationErrors\n};"
+      },
+      "id": "530a930d-9cdd-48b2-b4b0-c649ee2d02c9",
+      "name": "Validate: Required Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.validation_status }}",
+              "rightValue": "invalid",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "edcc2fa1-4771-458f-932e-0079eb5ba6dd",
+      "name": "Route: Valid vs Invalid Data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        928,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"error\",\n  \"message\": \"Validation failed\",\n  \"errors\": {{ $json.validation_errors }}\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "c5241555-db2e-4807-b860-eb5e5b5c4abe",
+      "name": "Respond: Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1152,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "ingestion_timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "target_value_normalized",
+              "value": "={{ parseFloat($json.target_value) }}",
+              "type": "number"
+            },
+            {
+              "id": "id-3",
+              "name": "actual_value_normalized",
+              "value": "={{ parseFloat($json.actual_value) }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "department_normalized",
+              "value": "={{ $json.department.toLowerCase().trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c8f44993-cb5c-421b-bf12-a4811fc9fcfb",
+      "name": "Normalize: Metrics & Units",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1152,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "returnAll": true
+      },
+      "id": "fd3dae2c-b02b-4385-abad-488ae9276481",
+      "name": "Retrieve: Historical Performance",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1376,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "2b488eca-9aca-4a1f-9fdd-10d90fd4266c",
+      "name": "Merge: Current + Historical Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1600,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "8e09200b-1142-4f70-8026-c9ac1b3d887d",
+      "name": "Log: Ingestion Status",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2048,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Calculate Performance Difference & Optimization Gap Index (OGI)\nconst targetValue = $input.item.json.target_value_normalized;\nconst actualValue = $input.item.json.actual_value_normalized;\n\n// Calculate performance difference\nconst performanceDifference = targetValue - actualValue;\n\n// Calculate performance gap percentage\nconst performanceGapPercentage = (performanceDifference / targetValue) * 100;\n\n// Calculate historical variance (if historical data exists)\nlet historicalVariance = 0;\nif ($input.item.json.historical_data && Array.isArray($input.item.json.historical_data)) {\n  const historicalValues = $input.item.json.historical_data.map(d => d.actual_value_normalized || 0);\n  if (historicalValues.length > 0) {\n    const mean = historicalValues.reduce((a, b) => a + b, 0) / historicalValues.length;\n    const variance = historicalValues.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / historicalValues.length;\n    historicalVariance = Math.sqrt(variance);\n  }\n}\n\n// Department priority weights (can be customized)\nconst departmentPriorities = {\n  'sales': 1.2,\n  'operations': 1.1,\n  'finance': 1.15,\n  'marketing': 1.0,\n  'hr': 0.9,\n  'it': 1.0\n};\n\nconst department = $input.item.json.department_normalized || 'default';\nconst departmentWeight = departmentPriorities[department] || 1.0;\n\n// Calculate Optimization Gap Index (OGI)\n// Weighted score: 60% gap percentage + 30% historical variance + 10% department priority\nconst ogi = Math.abs(\n  (performanceGapPercentage * 0.6) + \n  (historicalVariance * 0.3) + \n  (departmentWeight * 10)\n);\n\n// Determine OGI category\nlet ogiCategory;\nif (ogi < 20) {\n  ogiCategory = 'Stable';\n} else if (ogi >= 20 && ogi <= 50) {\n  ogiCategory = 'Needs Improvement';\n} else {\n  ogiCategory = 'Critical Optimization Needed';\n}\n\n// Return the item with calculated metrics\nreturn {\n  ...$input.item.json,\n  performance_difference: performanceDifference,\n  performance_gap_percentage: performanceGapPercentage,\n  optimization_gap_index: ogi,\n  ogi_category: ogiCategory,\n  historical_variance: historicalVariance,\n  department_weight: departmentWeight\n};"
+      },
+      "id": "be9b2936-0f65-42f9-a423-07b3aa21e5d0",
+      "name": "Calculate: Performance Difference & OGI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "ml_payload",
+              "value": "={{ JSON.stringify({ \"department\": $json.department_normalized, \"target_value_normalized\": $json.target_value_normalized, \"actual_value_normalized\": $json.actual_value_normalized, \"performance_difference\": $json.performance_difference, \"optimization_gap_index\": $json.optimization_gap_index, \"ogi_category\": $json.ogi_category, \"timestamp\": $json.timestamp, \"historical_context\": $json.historical_data }) }}",
+              "type": "object"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "482b076d-56d4-4fab-8bfe-096f932673e3",
+      "name": "Prepare: ML API Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2496,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "98af8517-4081-49f6-8e29-b7359c8f22cf",
+      "name": "Store: Raw AI Response",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3168,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "593daae7-4fff-40d8-9ac3-f6accc41c2e5",
+      "name": "Log: ML API Errors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3168,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.risk_level }}",
+                    "rightValue": "HIGH",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "HIGH_RISK"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.optimization_gap_index }}",
+                    "rightValue": 50,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CRITICAL_OGI"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.risk_level }}",
+                    "rightValue": "MEDIUM",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "MEDIUM_RISK"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "2fc762aa-1ffb-4467-a04e-88dbb2b00461",
+      "name": "Route: Risk Level Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        3392,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "executive_summary",
+              "value": "=Department {{ $json.department }} shows OGI of {{ $json.optimization_gap_index.toFixed(2) }} ({{ $json.ogi_category }}). Performance gap: {{ $json.performance_difference.toFixed(2) }}. Risk Level: {{ $json.risk_level }}. Top root causes: {{ $json.root_causes.slice(0,3).join(', ') }}.",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "summary_timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d341b8c7-8d2f-4965-b92c-5df8f9b0ca9d",
+      "name": "Generate: Executive Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3616,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Transform recommended_actions into structured prescriptive actions\nconst recommendedActions = $input.item.json.recommended_actions || [];\n\n// Transform each action into a structured object\nconst prescriptiveActions = recommendedActions.map((action, index) => {\n  // Extract or infer structured fields from the action data\n  return {\n    action: action.action || action.description || action.toString(),\n    expected_gain: parseFloat(action.expected_gain || action.impact || 0),\n    confidence_score: parseFloat(action.confidence_score || action.confidence || 0.5),\n    execution_priority: parseInt(action.execution_priority || action.priority || (index + 1)),\n    implementation_timeline: action.implementation_timeline || action.timeline || 'Not specified'\n  };\n});\n\n// Sort by execution priority\nprescriptiveActions.sort((a, b) => a.execution_priority - b.execution_priority);\n\n// Return the item with the prescriptive_actions array\nreturn {\n  ...$input.item.json,\n  prescriptive_actions: prescriptiveActions\n};"
+      },
+      "id": "189e6ecb-4828-42e8-ad63-927b03f70590",
+      "name": "Transform: Prescriptive Actions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=🚨 *CRITICAL OPTIMIZATION ALERT*\n\n{{ $json.executive_summary }}\n\n*Predicted Impact:* {{ $json.predicted_impact_score }}\n*Forecast Trend:* {{ $json.forecast_trend }}\n\n*Recommended Actions:*\n{{ $json.prescriptive_actions.map(a => `• ${a.action} (Priority: ${a.execution_priority}, Confidence: ${(a.confidence_score * 100).toFixed(0)}%)`).join('\\n') }}",
+        "otherOptions": {
+          "sendAsUser": ""
+        }
+      },
+      "id": "f7287345-e4c4-4358-b724-adf99bdf64d8",
+      "name": "Alert: Critical Risk Notification",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        4064,
+        304
+      ],
+      "webhookId": "6f62ec31-ca60-4a33-837b-50c01ab96b75"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "optimization_payload",
+              "value": "={{ JSON.stringify({ \"department\": $json.department_normalized, \"ogi_category\": $json.ogi_category, \"optimization_gap_index\": $json.optimization_gap_index, \"prescriptive_actions\": $json.prescriptive_actions, \"predicted_impact_score\": $json.predicted_impact_score, \"executive_summary\": $json.executive_summary, \"timestamp\": $json.timestamp }) }}",
+              "type": "object"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "138e87d9-0f9a-49df-974e-eb98518cebfa",
+      "name": "Prepare: Optimization Actions",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3616,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DASHBOARD_API_ENDPOINT }}/recommendations",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.optimization_payload }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "f3e98a91-1513-4ab1-a757-8d71271e0b56",
+      "name": "Push: Dashboard API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3840,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "monitoring_status",
+              "value": "stable",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "monitoring_timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "ogi_value",
+              "value": "={{ $json.optimization_gap_index }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "department",
+              "value": "={{ $json.department }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "706a1e44-41e6-496e-98ee-83f8bdaf870e",
+      "name": "Prepare: Monitoring Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3616,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "8b24c3b7-3eb1-4380-9e23-8325c37fd4a6",
+      "name": "Store: Monitoring Metrics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "analytics_id",
+              "value": "={{ $json.department }}_{{ $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "department",
+              "value": "={{ $json.department }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "ogi_score",
+              "value": "={{ $json.optimization_gap_index }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "ogi_category",
+              "value": "={{ $json.ogi_category }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "risk_level",
+              "value": "={{ $json.risk_level }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "predicted_impact",
+              "value": "={{ $json.predicted_impact_score }}",
+              "type": "number"
+            },
+            {
+              "id": "id-7",
+              "name": "created_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "88754fea-d098-45af-aded-f7fa54efd2c6",
+      "name": "Prepare: Analytics Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4288,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "b97b92bd-c7d5-43ff-a6ad-937adf9b632c",
+      "name": "Store: Structured Analytics (SQL)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4512,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "telemetry_document",
+              "value": "={{ JSON.stringify({ \"original_input\": { \"target_value\": $json.target_value, \"actual_value\": $json.actual_value, \"timestamp\": $json.timestamp, \"department\": $json.department }, \"calculated_metrics\": { \"target_value_normalized\": $json.target_value_normalized, \"actual_value_normalized\": $json.actual_value_normalized, \"performance_difference\": $json.performance_difference, \"performance_gap_percentage\": $json.performance_gap_percentage, \"optimization_gap_index\": $json.optimization_gap_index, \"ogi_category\": $json.ogi_category, \"historical_variance\": $json.historical_variance, \"department_weight\": $json.department_weight }, \"ai_response\": { \"risk_level\": $json.risk_level, \"root_causes\": $json.root_causes, \"recommended_actions\": $json.recommended_actions, \"predicted_impact_score\": $json.predicted_impact_score, \"forecast_trend\": $json.forecast_trend }, \"prescriptive_actions\": $json.prescriptive_actions, \"timestamps\": { \"ingestion_timestamp\": $json.ingestion_timestamp, \"summary_timestamp\": $json.summary_timestamp, \"processing_timestamp\": $now.toISO() }, \"execution_metadata\": { \"workflow_id\": $workflow.id, \"execution_id\": $execution.id, \"node_name\": $node.name } }) }}",
+              "type": "object"
+            },
+            {
+              "id": "id-2",
+              "name": "document_type",
+              "value": "optimization_telemetry",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "indexed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "293381b8-79f4-4f6a-8f25-bb20f9249d9f",
+      "name": "Prepare: Telemetry Log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4064,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "collection": "godseye_telemetry",
+        "fields": "telemetry_document",
+        "options": {}
+      },
+      "id": "4aad46f8-9c04-4625-a910-82a1d89c345e",
+      "name": "Store: Raw Telemetry (NoSQL)",
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        4288,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "history_id",
+              "value": "={{ $json.department }}_{{ $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "department",
+              "value": "={{ $json.department }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "ogi_value",
+              "value": "={{ $json.optimization_gap_index }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "ogi_category",
+              "value": "={{ $json.ogi_category }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "target_value",
+              "value": "={{ $json.target_value_normalized }}",
+              "type": "number"
+            },
+            {
+              "id": "id-6",
+              "name": "actual_value",
+              "value": "={{ $json.actual_value_normalized }}",
+              "type": "number"
+            },
+            {
+              "id": "id-7",
+              "name": "recorded_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "38da13d7-0e0d-4963-b2de-c97cc3f40283",
+      "name": "Prepare: OGI History Record",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4064,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "2802a6cc-3908-4068-a679-f492df0caed8",
+      "name": "Store: OGI History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4288,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "godseye-feedback",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "fbb84089-54b1-4c95-b9db-2a16c3718f88",
+      "name": "Webhook: Feedback Capture",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        256,
+        1136
+      ],
+      "webhookId": "276a719f-a6a6-40df-8f59-8c6d92c1b66b"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "feedback_payload",
+              "value": "={{ JSON.stringify({ \"optimization_id\": $json.body.optimization_id, \"post_action_performance\": $json.body.post_action_performance, \"action_taken\": $json.body.action_taken, \"outcome_status\": $json.body.outcome_status, \"learning_iteration\": true, \"feedback_timestamp\": $now.toISO() }) }}",
+              "type": "object"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "38297999-c0a0-40de-a6b6-f793ba641f52",
+      "name": "Prepare: Feedback Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ML_API_ENDPOINT }}/retrain",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.feedback_payload }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "f90a6402-8ca5-41fd-93ec-e19896b6939f",
+      "name": "ML API: Send Feedback for Retraining",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        704,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "51d6a3fb-87e5-4325-a1ea-680ba2be0c79",
+      "name": "Log: Learning Iterations",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1152,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"success\",\n  \"message\": \"Feedback received and sent for ML retraining\",\n  \"learning_iteration\": true\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a0a22c85-9fd9-478c-a471-13e9f2e190b4",
+      "name": "Respond: Feedback Acknowledged",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1376,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.REPORT_FROM_EMAIL }}",
+        "toEmail": "={{ $env.REPORT_TO_EMAIL }}",
+        "subject": "=GodsEye Optimization Report - {{ $now.toFormat('yyyy-MM-dd') }}",
+        "html": "=<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }\n    .header { background-color: #4CAF50; color: white; padding: 20px; text-align: center; }\n    .section { margin: 20px; padding: 15px; border-left: 4px solid #4CAF50; }\n    .metric { background-color: #f4f4f4; padding: 10px; margin: 10px 0; border-radius: 5px; }\n    .recommendation { background-color: #fff3cd; padding: 10px; margin: 10px 0; border-left: 3px solid #ffc107; }\n    .footer { text-align: center; padding: 20px; color: #777; font-size: 12px; }\n  </style>\n</head>\n<body>\n  <div class=\"header\">\n    <h1>🔍 GodsEye Optimization Report</h1>\n    <p>{{ $now.toFormat('MMMM dd, yyyy') }}</p>\n  </div>\n  \n  <div class=\"section\">\n    <h2>📊 Optimization Summary</h2>\n    <div class=\"metric\">\n      <strong>Department:</strong> {{ $json.department || 'N/A' }}<br>\n      <strong>OGI Score:</strong> {{ $json.optimization_gap_index ? $json.optimization_gap_index.toFixed(2) : 'N/A' }}<br>\n      <strong>OGI Category:</strong> {{ $json.ogi_category || 'N/A' }}<br>\n      <strong>Risk Level:</strong> {{ $json.risk_level || 'N/A' }}<br>\n      <strong>Performance Gap:</strong> {{ $json.performance_gap_percentage ? $json.performance_gap_percentage.toFixed(2) + '%' : 'N/A' }}\n    </div>\n  </div>\n  \n  <div class=\"section\">\n    <h2>📈 OGI Trends</h2>\n    <div class=\"metric\">\n      <strong>Current OGI:</strong> {{ $json.optimization_gap_index ? $json.optimization_gap_index.toFixed(2) : 'N/A' }}<br>\n      <strong>Historical Variance:</strong> {{ $json.historical_variance ? $json.historical_variance.toFixed(2) : 'N/A' }}<br>\n      <strong>Forecast Trend:</strong> {{ $json.forecast_trend || 'N/A' }}<br>\n      <strong>Predicted Impact Score:</strong> {{ $json.predicted_impact_score ? $json.predicted_impact_score.toFixed(2) : 'N/A' }}\n    </div>\n  </div>\n  \n  <div class=\"section\">\n    <h2>💡 Top Recommendations</h2>\n    {{ $json.prescriptive_actions ? $json.prescriptive_actions.slice(0, 5).map((action, index) => `\n    <div class=\"recommendation\">\n      <strong>${index + 1}. ${action.action}</strong><br>\n      Expected Gain: ${action.expected_gain ? action.expected_gain.toFixed(2) : 'N/A'}<br>\n      Confidence: ${action.confidence_score ? (action.confidence_score * 100).toFixed(0) + '%' : 'N/A'}<br>\n      Priority: ${action.execution_priority || 'N/A'}<br>\n      Timeline: ${action.implementation_timeline || 'Not specified'}\n    </div>\n    `).join('') : '<p>No recommendations available</p>' }}\n  </div>\n  \n  <div class=\"section\">\n    <h2>🔄 Learning Iteration Count</h2>\n    <div class=\"metric\">\n      <strong>Total Iterations:</strong> {{ $json.learning_iteration_count || 'N/A' }}<br>\n      <strong>Last Feedback:</strong> {{ $json.last_feedback_timestamp || 'No feedback yet' }}<br>\n      <strong>Model Accuracy:</strong> {{ $json.model_accuracy ? (($json.model_accuracy * 100).toFixed(2) + '%') : 'N/A' }}\n    </div>\n  </div>\n  \n  <div class=\"footer\">\n    <p>This report was generated automatically by GodsEye AI-Powered Decision Intelligence Engine</p>\n    <p>Report generated at: {{ $now.toISO() }}</p>\n  </div>\n</body>\n</html>",
+        "options": {
+          "appendAttribution": true
+        }
+      },
+      "id": "744df083-34df-4a3f-a82a-b5d969211e90",
+      "name": "Email: Periodic Optimization Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        4736,
+        304
+      ],
+      "webhookId": "67e8f201-7d1b-447e-9709-e6e3ddc0526d"
+    },
+    {
+      "parameters": {},
+      "id": "db2a17e7-bec8-4b3c-b197-6b232b191763",
+      "name": "Error Trigger: Global Error Handler",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        256,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "error_id",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "workflow_name",
+              "value": "GodsEye Optimization Engine",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "failed_node",
+              "value": "={{ $json.node.name }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "error_message",
+              "value": "={{ $json.error.message }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "error_stack",
+              "value": "={{ $json.error.stack }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-7",
+              "name": "error_timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "cc9e9cbb-b7b5-4930-8102-1925043dad78",
+      "name": "Prepare: Error Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "1f429995-0f59-4d2f-bb44-96cf8e2d9413",
+      "name": "Log: Execution Errors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=⚠️ *GODSEYE SYSTEM ERROR*\n\n*Workflow:* {{ $json.workflow_name }}\n*Failed Node:* {{ $json.failed_node }}\n*Error:* {{ $json.error_message }}\n*Execution ID:* {{ $json.execution_id }}\n*Timestamp:* {{ $json.error_timestamp }}\n\nImmediate investigation required.",
+        "otherOptions": {
+          "sendAsUser": ""
+        }
+      },
+      "id": "28c581dc-340d-4251-99ac-fbbf55a2763c",
+      "name": "Alert: System Error Notification",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        928,
+        912
+      ],
+      "webhookId": "af26ac00-3b4f-4d23-b862-4974d2bef0f9"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "workflow_name",
+              "value": "GodsEye Optimization Engine",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "execution_mode",
+              "value": "={{ $execution.mode }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "items_processed",
+              "value": "={{ $items().length }}",
+              "type": "number"
+            },
+            {
+              "id": "id-5",
+              "name": "execution_start",
+              "value": "={{ $workflow.createdAt }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "execution_end",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-7",
+              "name": "execution_duration_ms",
+              "value": "={{ $now.diff(DateTime.fromISO($workflow.createdAt)).milliseconds }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "733f6655-6f67-403b-ae0e-e9afea07c3ee",
+      "name": "Prepare: Execution Metrics",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4512,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {}
+      },
+      "id": "bc9a6330-78a9-4a6c-aab5-9ee7791aa493",
+      "name": "Log: Execution Performance",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4736,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.EXTERNAL_RESULTS_WEBHOOK }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"optimization_id\": $json.optimization_id || ($json.department + '_' + $now.toMillis()),\n  \"department\": $json.department,\n  \"ogi_score\": $json.optimization_gap_index,\n  \"risk_level\": $json.risk_level,\n  \"prescriptive_actions\": $json.prescriptive_actions,\n  \"executive_summary\": $json.executive_summary,\n  \"timestamp\": $now.toISO()\n} }}",
+        "options": {
+          "allowUnauthorizedCerts": false,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "8016fabb-e5d0-4147-8d4d-7f3d026029db",
+      "name": "Webhook: Expose Results API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4960,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"message\": \"Optimization analysis complete\",\n  \"execution_id\": \"{{ $execution.id }}\",\n  \"ogi_score\": {{ $json.optimization_gap_index }},\n  \"risk_level\": \"{{ $json.risk_level }}\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "486ee5a9-bef9-463c-b2ff-e5bc82e511c2",
+      "name": "Respond: Success Acknowledgment",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        5184,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "log_id",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "department",
+              "value": "={{ $json.department }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "ingestion_status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "items_count",
+              "value": "={{ $items().length }}",
+              "type": "number"
+            },
+            {
+              "id": "id-5",
+              "name": "logged_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "93ed4a18-9bb7-4e1a-9f93-97827be2fd08",
+      "name": "Prepare: Ingestion Log Entry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1824,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "response_id",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "department",
+              "value": "={{ $json.department }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "risk_level",
+              "value": "={{ $json.risk_level }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "predicted_impact_score",
+              "value": "={{ $json.predicted_impact_score }}",
+              "type": "number"
+            },
+            {
+              "id": "id-5",
+              "name": "root_causes_json",
+              "value": "={{ JSON.stringify($json.root_causes) }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "logged_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1153bd6d-9c6f-4ec0-99b7-9b404c5d36db",
+      "name": "Prepare: AI Response Log Entry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2944,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "error_id",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "error_message",
+              "value": "={{ $json.error.message }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "error_type",
+              "value": "ML_API_FAILURE",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "logged_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f49d7de4-04b1-4b7c-978a-3f6284a178e7",
+      "name": "Prepare: ML Error Log Entry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2944,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "iteration_id",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            },
+            {
+              "id": "id-2",
+              "name": "optimization_id",
+              "value": "={{ $json.feedback_payload.optimization_id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "outcome_status",
+              "value": "={{ $json.feedback_payload.outcome_status }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "learning_iteration",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "id-5",
+              "name": "logged_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ed9b5d3e-030e-471e-8d6c-763003fca6ce",
+      "name": "Prepare: Learning Iteration Entry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        928,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ML_API_ENDPOINT }}/analyze",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "activeCampaignApi",
+        "provideSslCertificates": true,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.ml_payload }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "922f1ee1-9283-4080-8e52-c17ba809d1de",
+      "name": "ML API: Root Cause Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2720,
+        592
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "notesInFlow": true,
+      "credentials": {
+        "activeCampaignApi": {
+          "id": "PKF2t77YnBDbX59T",
+          "name": "ActiveCampaign account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "Hi"
+    }
+  ],
+  "pinData": {
+    "Error Trigger: Global Error Handler": [
+      {
+        "json": {
+          "execution": {
+            "id": 231,
+            "url": "https://atharvasdc.app.n8n.cloud/execution/workflow/1/231",
+            "retryOf": "34",
+            "error": {
+              "message": "Example Error Message",
+              "stack": "Stacktrace"
+            },
+            "lastNodeExecuted": "Node With Error",
+            "mode": "manual"
+          },
+          "workflow": {
+            "id": "1",
+            "name": "Example Workflow"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook: KPI Data Ingestion": {
+      "main": [
+        [
+          {
+            "node": "Merge: All Trigger Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule: Hourly Evaluation": {
+      "main": [
+        [
+          {
+            "node": "Merge: All Trigger Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Manual: Admin Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Merge: All Trigger Sources",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge: All Trigger Sources": {
+      "main": [
+        [
+          {
+            "node": "Validate: Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate: Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Route: Valid vs Invalid Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: Valid vs Invalid Data": {
+      "main": [
+        [
+          {
+            "node": "Respond: Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize: Metrics & Units",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize: Metrics & Units": {
+      "main": [
+        [
+          {
+            "node": "Retrieve: Historical Performance",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge: Current + Historical Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve: Historical Performance": {
+      "main": [
+        [
+          {
+            "node": "Merge: Current + Historical Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge: Current + Historical Data": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Ingestion Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Ingestion Status": {
+      "main": [
+        [
+          {
+            "node": "Calculate: Performance Difference & OGI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate: Performance Difference & OGI": {
+      "main": [
+        [
+          {
+            "node": "Prepare: ML API Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: ML API Payload": {
+      "main": [
+        [
+          {
+            "node": "ML API: Root Cause Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store: Raw AI Response": {
+      "main": [
+        [
+          {
+            "node": "Route: Risk Level Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route: Risk Level Decision": {
+      "main": [
+        [
+          {
+            "node": "Generate: Executive Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare: Optimization Actions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [
+          {
+            "node": "Prepare: Monitoring Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate: Executive Summary": {
+      "main": [
+        [
+          {
+            "node": "Transform: Prescriptive Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform: Prescriptive Actions": {
+      "main": [
+        [
+          {
+            "node": "Alert: Critical Risk Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Optimization Actions": {
+      "main": [
+        [
+          {
+            "node": "Push: Dashboard API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Monitoring Data": {
+      "main": [
+        [
+          {
+            "node": "Store: Monitoring Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert: Critical Risk Notification": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Analytics Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Analytics Data": {
+      "main": [
+        [
+          {
+            "node": "Store: Structured Analytics (SQL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push: Dashboard API": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Telemetry Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Telemetry Log": {
+      "main": [
+        [
+          {
+            "node": "Store: Raw Telemetry (NoSQL)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store: Monitoring Metrics": {
+      "main": [
+        [
+          {
+            "node": "Prepare: OGI History Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: OGI History Record": {
+      "main": [
+        [
+          {
+            "node": "Store: OGI History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Feedback Capture": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Feedback Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Feedback Payload": {
+      "main": [
+        [
+          {
+            "node": "ML API: Send Feedback for Retraining",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML API: Send Feedback for Retraining": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Learning Iteration Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Learning Iterations": {
+      "main": [
+        [
+          {
+            "node": "Respond: Feedback Acknowledged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store: Structured Analytics (SQL)": {
+      "main": [
+        [
+          {
+            "node": "Email: Periodic Optimization Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger: Global Error Handler": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Error Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Error Context": {
+      "main": [
+        [
+          {
+            "node": "Log: Execution Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Execution Errors": {
+      "main": [
+        [
+          {
+            "node": "Alert: System Error Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store: Raw Telemetry (NoSQL)": {
+      "main": [
+        [
+          {
+            "node": "Prepare: Execution Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Execution Metrics": {
+      "main": [
+        [
+          {
+            "node": "Log: Execution Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: Execution Performance": {
+      "main": [
+        [
+          {
+            "node": "Webhook: Expose Results API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Expose Results API": {
+      "main": [
+        [
+          {
+            "node": "Respond: Success Acknowledgment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond: Success Acknowledgment": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare: Ingestion Log Entry": {
+      "main": [
+        [
+          {
+            "node": "Log: Ingestion Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: AI Response Log Entry": {
+      "main": [
+        [
+          {
+            "node": "Store: Raw AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: ML Error Log Entry": {
+      "main": [
+        [
+          {
+            "node": "Log: ML API Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare: Learning Iteration Entry": {
+      "main": [
+        [
+          {
+            "node": "Log: Learning Iterations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML API: Root Cause Analysis": {
+      "main": [
+        [
+          {
+            "node": "Prepare: AI Response Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare: ML Error Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "availableInMCP": false
+  },
+  "versionId": "e655542b-49ff-4f0a-803f-f1d39c541ece",
+  "meta": {
+    "instanceId": "5ff92ed72601b828e168cee3d80aaa1dc8593f66c6d910cda57cb14b61a6f3b7"
+  },
+  "id": "JGXvaHWo1ODkLkGc",
+  "tags": []
+}
